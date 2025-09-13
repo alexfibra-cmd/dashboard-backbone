@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard RDO | Versão Corrigida</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #0a0e17; --secondary: #131a2e; --accent: #00d4ff; --accent-secondary: #ff00c8;
+            --text: #ffffff; --text-secondary: #a0aec0; --card-bg: rgba(19, 26, 46, 0.85);
+            --glow: 0 0 10px rgba(0, 212, 255, 0.7); --success: #00ff8a; --danger: #ff006a;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: var(--primary); color: var(--text); min-height: 100vh; padding: 20px; position: relative; overflow-x: hidden; }
+        .container { max-width: 1800px; margin: 0 auto; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; padding: 20px; background: var(--card-bg); border-radius: 16px; box-shadow: var(--glow); backdrop-filter: blur(10px); border: 1px solid rgba(0, 212, 255, 0.2); }
+        .logo h1 { font-size: 28px; background: linear-gradient(90deg, var(--accent), var(--accent-secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 800; }
+        
+        .header-actions { display: flex; align-items: center; gap: 15px; }
+        .file-upload-btn {
+            background: rgba(0, 212, 255, 0.1);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            color: var(--text);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .file-upload-btn:hover { background: rgba(0, 212, 255, 0.3); box-shadow: var(--glow); }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 25px; }
+        .stat-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 20px;
+            border-top: 4px solid var(--text-secondary);
+            transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+            cursor: pointer;
+        }
+        .stat-card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3); }
+        .stat-card.card-ativas { border-color: var(--accent); }
+        .stat-card.card-pendentes { border-color: var(--danger); }
+        .stat-card.card-executando { border-color: #ffA500; }
+        .stat-card.card-concluidas { border-color: var(--success); }
+        .stat-card.card-valor { border-color: var(--accent-secondary); }
+        .stat-card.active-filter { transform: translateY(-5px); box-shadow: 0 0 15px var(--border-color); }
+        .stat-card h3 { font-size: 14px; color: var(--text-secondary); margin-bottom: 10px; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+        .stat-card .value { font-size: 32px; font-weight: 700; }
+
+        .data-table-container { background: var(--card-bg); border-radius: 16px; padding: 20px; margin-bottom: 30px; }
+        .table-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 15px; flex-wrap: wrap; }
+        .table-header h2 { margin: 0; }
+        .table-filters { display: flex; gap: 15px; align-items: center; }
+        .search-box, .filter-box { background: rgba(0,0,0,0.3); border: 1px solid rgba(0, 212, 255, 0.3); color: var(--text); padding: 8px 12px; border-radius: 8px; }
+        .table-wrapper { max-height: 600px; overflow: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.1); white-space: nowrap; }
+        th { color: var(--text-secondary); cursor: pointer; position: sticky; top: 0; background: var(--secondary); z-index: 1; }
+        tbody tr:hover { background: rgba(0, 212, 255, 0.05); }
+        .status { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; text-align: center; width: 100px; }
+        .status-Concluída { background: rgba(0, 255, 138, 0.2); color: var(--success); }
+        .status-Pendente { background: rgba(255, 0, 106, 0.2); color: var(--danger); }
+        .status-Executando { background: rgba(255, 165, 0, 0.2); color: #ffA500; }
+        .action-buttons button { background: none; border: none; cursor: pointer; font-size: 16px; margin: 0 4px; color: var(--text-secondary); transition: color 0.2s, transform 0.2s; }
+        .action-buttons button:hover { transform: scale(1.2); }
+        .btn-pendente:hover { color: var(--danger); }
+        .btn-executando:hover { color: #ffA500; }
+        .btn-concluida:hover { color: var(--success); }
+        
+        .notification { position: fixed; top: -100px; left: 50%; transform: translateX(-50%); padding: 15px 25px; border-radius: 8px; background: var(--card-bg); box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2); border-left: 4px solid var(--accent); transition: top 0.5s ease; z-index: 1001; }
+        .notification.show { top: 20px; }
+    </style>
+</head>
+<body>
+    <div id="notification" class="notification"></div>
+    <div class="container">
+        <header>
+            <div class="logo"><h1>Dashboard de Gestão de Obras</h1></div>
+            <div class="header-actions">
+                <label for="csvFileInput" class="file-upload-btn">
+                    <i class="fas fa-upload"></i> Atualizar Dados (CSV)
+                </label>
+                <input type="file" id="csvFileInput" accept=".csv" style="display: none;">
+            </div>
+        </header>
+        
+        <div class="stats-grid">
+            <div class="stat-card card-ativas" data-status="Ativas"><h3><i class="fas fa-bolt"></i>Obras Ativas</h3><div class="value" id="kpi-obras-ativas">0</div></div>
+            <div class="stat-card card-pendentes" data-status="Pendente"><h3><i class="fas fa-exclamation-triangle"></i>Pendentes</h3><div class="value" id="kpi-obras-pendentes">0</div></div>
+            <div class="stat-card card-executando" data-status="Executando"><h3><i class="fas fa-cogs"></i>Executando</h3><div class="value" id="kpi-obras-executando">0</div></div>
+            <div class="stat-card card-concluidas" data-status="Concluída"><h3><i class="fas fa-check-circle"></i>Concluídas</h3><div class="value" id="kpi-obras-concluidas">0</div></div>
+            <div class="stat-card card-valor" data-status="Valor"><h3><i class="fas fa-dollar-sign"></i>Valor Total (Ativas)</h3><div class="value" id="kpi-valor-gasto">R$ 0,00</div></div>
+        </div>
+        
+        <div class="data-table-container">
+            <div class="table-header">
+                <h2><i class="fas fa-tasks"></i> Detalhamento Completo de Obras</h2>
+                <div class="table-filters">
+                    <select id="supervisorTableFilter" class="filter-box">
+                        <option value="">Filtrar por Supervisor</option>
+                    </select>
+                    <input type="text" id="searchInput" class="search-box" placeholder="Pesquisar em todos os campos...">
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Ações</th>
+                            <th data-sort="situacao">Situação</th>
+                            <th data-sort="codObra">Cód. Obra</th>
+                            <th data-sort="descricao">Descrição</th>
+                            <th data-sort="pendencia">Pendência</th>
+                            <th data-sort="trabalhoMedicao">Trabalho Medição</th>
+                            <th data-sort="dataObra">Data da Obra</th>
+                            <th data-sort="supervisor">Supervisor</th>
+                            <th data-sort="funcionario">Funcionário</th>
+                            <th data-sort="valorGasto">Valor Gasto</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dataTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        let rawData = [
+            { codObra: 2025396731, descricao: '219129059 COM GASTO', pendencia: 'fazer o rdo; criar dc; aplicar no gestech; evidencas, croqui', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-07-16', supervisor: 'FABIO ALMEIDA DE MIRANDA', funcionario: 'ALEX ESTEVÃO DA SILVA', valorGasto: 531.82, situacao: 'Executando' },
+            { codObra: 2025398610, descricao: '219139530 COM GASTO', pendencia: 'fazer o rdo, aplicar no gestech, evidencias , croqui', trabalhoMedicao: 'ABALROAMENTO DE CABO', dataObra: '2025-07-16', supervisor: 'FABIO ALMEIDA DE MIRANDA', funcionario: 'ALEX ESTEVÃO DA SILVA', valorGasto: 700.86, situacao: 'Executando' },
+            { codObra: 2025405947, descricao: '219185634 SEM GASTO', pendencia: 'fazer rdo', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-07-16', supervisor: 'FABIO ALMEIDA DE MIRANDA', funcionario: 'ALEX ESTEVÃO DA SILVA', valorGasto: 24.48, situacao: 'Executando' },
+            { codObra: 2025360607, descricao: '218683253 COM GASTO', pendencia: 'COD MATERIAL DIVERGENTE', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-07-16', supervisor: 'FABIO ALMEIDA DE MIRANDA', funcionario: 'ANDRE LUIZ QUEIROZ MARQUES', valorGasto: 1282.87, situacao: 'Pendente' },
+            { codObra: 2025392568, descricao: '219106238 COM GASTO', pendencia: 'MATERIAL RL DE RUA DIVERGENTE', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-07-15', supervisor: 'FABIO ALMEIDA DE MIRANDA', funcionario: 'ANDRE LUIZ QUEIROZ MARQUES', valorGasto: 0, situacao: 'Pendente' },
+            { codObra: 2025322593, descricao: '218429992 COM GASTO', pendencia: 'obra sera cancelada', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-04-07', supervisor: 'LUIZ RAPHAEL SANTANA DIAS', funcionario: 'EDERSON BARROS DA SILVA MIRANDA', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025339151, descricao: '218558578 COM GASTO', pendencia: 'fazer o rdo,croqui,evidencias', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-05-01', supervisor: 'LUIZ RAPHAEL SANTANA DIAS', funcionario: 'ISAAC RODRIGUES DA SILVA', valorGasto: 403.54, situacao: 'Executando' },
+            { codObra: 2025367040, descricao: '218770188 COM GASTO', pendencia: 'INSERIR MATERIAL GASTO', trabalhoMedicao: 'TROCA DE POSTE', dataObra: '2025-07-16', supervisor: 'LUIZ RAPHAEL SANTANA DIAS', funcionario: 'ISAAC RODRIGUES DA SILVA', valorGasto: 1342.08, situacao: 'Pendente' },
+            { codObra: 2025387908, descricao: '219076049 COM GASTO', pendencia: 'razer o rdo, aplicação sgm', trabalhoMedicao: 'ABALROAMENTO DE CABO', dataObra: '2025-07-08', supervisor: 'LUIZ RAPHAEL SANTANA DIAS', funcionario: 'EDERSON BARROS DA SILVA MIRANDA', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025392890, descricao: '219110321 COM GASTO', pendencia: 'SEM APLICAÇÃO DE MATERIAL NO RDO', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-07-15', supervisor: 'LUIZ RAPHAEL SANTANA DIAS', funcionario: 'JOSUE BAPTISTA ANASTACIO', valorGasto: 1700, situacao: 'Pendente' },
+            { codObra: 2024226129, descricao: '217423248 COM GASTO', pendencia: 'VERIFICAR MATERIAIS SEM RELATORIO', trabalhoMedicao: 'PODA/CAPINAGEM', dataObra: '2024-11-27', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'DENILSON SIMIAO', valorGasto: 0, situacao: 'Pendente' },
+            { codObra: 2025432112, descricao: '219336011 COM GASTO', pendencia: 'fazer o rdo,aplicacao gestech,evidencias,croqui', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-09-03', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'RONALDO PONCIANO PAIS', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025430962, descricao: '219345350 COM GASTO', pendencia: 'fazer o rdo,aplicacao gestech,evidencias,croqui', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-09-01', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'DIEGO FIRMINO APOLINARIO', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025415846, descricao: '219248161 COM GASTO', pendencia: 'fazer o rdo,aplicacao gestech,aplicação sgm,evidencias,croqui', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-08-13', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'MAURO BEZERRA SILVEIRA', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025251243, descricao: '217512836 COM GASTO', pendencia: 'solicitar delba mudar caracteristica para sem gasto', trabalhoMedicao: 'DEGRADAÇÃO POR ATENUAÇÃO', dataObra: '2025-01-02', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'WESLEY WILLIAM DA SILVA', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025279287, descricao: '217937740 COM GASTO', pendencia: 'solicitar delba mudar caracteristica para sem gasto', trabalhoMedicao: 'FIBRA QUEBRADA POR DESGASTE', dataObra: '2025-02-10', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'RONALDO PONCIANO PAIS', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025300422, descricao: '218112666 COM GASTO', pendencia: 'fazer o rdo,aplicacao gestech,aplicação sgm,evidencias,croqui', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-03-08', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'MATHEUS MONTEIRO FERREIRA', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025368977, descricao: '218776314 COM GASTO', pendencia: 'fazer o rdo,aplicacao gestech,evidencias,croqui', trabalhoMedicao: 'FIBRA QUEBRADA CAUSADOR NÃO IDENTIFICADO', dataObra: '2025-06-10', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'DIEGO FIRMINO APOLINARIO', valorGasto: 1270.16, situacao: 'Pendente' },
+            { codObra: 2025315206, descricao: '218211413 RJO COM GASTO', pendencia: 'obra b2b', trabalhoMedicao: 'B2B – ULTRA ACELERADO', dataObra: '2025-03-28', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'DIEGO FIRMINO APOLINARIO', valorGasto: 2152.5, situacao: 'Executando' },
+            { codObra: 2025354754, descricao: '218679217 COM GASTO', pendencia: 'fazer o rdo,aplicacao gestech,evidencias,croqui', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-05-22', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'DOUGLAS DA CRUZ GUSTAVO', valorGasto: 2085.28, situacao: 'Executando' },
+            { codObra: 2025372186, descricao: '218813717 COM GASTO', pendencia: 'fazer o rdo,aplicacao gestech,aplicação sgm,evidencias,croqui', trabalhoMedicao: '359 – MANUTENÇÃO PREVENTIVA', dataObra: '2025-06-15', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'LEONARDO MUNIZ NEVES', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025354538, descricao: '218659848 COM GASTO', pendencia: 'sem gasto de material', trabalhoMedicao: 'DEGRADAÇÃO POR ATENUAÇÃO', dataObra: '2025-05-22', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'DOUGLAS DA CRUZ GUSTAVO', valorGasto: 200.37, situacao: 'Pendente' },
+            { codObra: 2025329749, descricao: '218486398 COM GASTO', pendencia: 'fazer o rdo,criar dc,aplicaçao gestech,aplicação sgm,evidencias,croqui', trabalhoMedicao: 'OUTRA PSR', dataObra: '2025-04-17', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'MATHEUS MONTEIRO FERREIRA', valorGasto: 1610.28, situacao: 'Pendente' },
+            { codObra: 2025398974, descricao: '219136656 COM GASTO', pendencia: 'fazer o rdo,aplicacao gestech,evidencias,croqui', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-07-16', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'DOUGLAS DA CRUZ GUSTAVO', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025309776, descricao: '218183585 COM GASTO', pendencia: 'FALTA PRINT DA TELA DE APLLICAÇÃO GESETCH, CROQUI E RDO COM O BA 09', trabalhoMedicao: 'OUTRA PSR', dataObra: '2025-03-21', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'ROSTON CORREA DE SOUZA', valorGasto: 1452.31, situacao: 'Pendente' },
+            { codObra: 2025398643, descricao: '219121850 COM GASTO', pendencia: 'sem gasto de material', trabalhoMedicao: 'DEGRADAÇÃO POR ATENUAÇÃO', dataObra: '2025-07-16', supervisor: 'MATHEUS DE ABREU DA SILVA', funcionario: 'CASSIO VINICIUS DA SILVA GUEDES', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025310706, descricao: '218197455 COM GASTO', pendencia: 'FALTA PRINT DA TELA DE APLICAÇÃO GESTECH', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-03-22', supervisor: 'MILLENO DOMINGOS DA SILVA DE LIMA', funcionario: 'RICARDO DA COSTA SILVA', valorGasto: 201.77, situacao: 'Pendente' },
+            { codObra: 2025417752, descricao: '219254477 COM GASTO', pendencia: 'fazer rdo, croqui,aplicaçao gestech,criar dc, evidencias', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-08-15', supervisor: 'SEM EXECUTANTE', funcionario: 'glauber dos santos', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025401474, descricao: '219158005 COM GASTO', pendencia: 'fazer rdo, croqui,aplicaçao gestech,criar dc, evidencias', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-07-16', supervisor: 'SEM EXECUTANTE', funcionario: 'SEM EXECUTANTE', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025401629, descricao: '218824349 COM GASTO', pendencia: 'fazer rdo, croqui,aplicaçao gestech,criar dc, evidencias', trabalhoMedicao: 'ABALROAMENTO DE CABO', dataObra: '2025-07-16', supervisor: 'SEM EXECUTANTE', funcionario: 'SEM EXECUTANTE', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025409926, descricao: '219209704 COM GASTO', pendencia: 'ba inesistente', trabalhoMedicao: 'DEGRADAÇÃO POR ATENUAÇÃO', dataObra: '2025-07-16', supervisor: 'SEM EXECUTANTE', funcionario: 'SEM EXECUTANTE', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025412588, descricao: '219228391 COM GASTO', pendencia: 'ba inesistente', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-07-16', supervisor: 'SEM EXECUTANTE', funcionario: 'SEM EXECUTANTE', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025414717, descricao: '219241025 COM GASTO', pendencia: 'ba inesistente', trabalhoMedicao: 'DESCARGA ELÉTRICA', dataObra: '2025-08-12', supervisor: 'SEM EXECUTANTE', funcionario: 'SEM EXECUTANTE', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025406027, descricao: '219168242 COM GASTO', pendencia: 'fazer o rdo, aplicação gestech,croqui,evidencias', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-07-16', supervisor: 'SERGIO RICARDO REIS', funcionario: 'FABIANO BARBOSA DOS RAMOS', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025424611, descricao: '219306928 COM GASTO', pendencia: '', trabalhoMedicao: 'DEGRADAÇÃO POR ATENUAÇÃO', dataObra: '2025-08-25', supervisor: 'VITOR SILVA DE OLIVEIRA', funcionario: 'FLAVIO GONCALVES DA SILVA', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025423973, descricao: '219304825 COM GASTO', pendencia: '', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-08-23', supervisor: 'VITOR SILVA DE OLIVEIRA', funcionario: 'ERIC NUNES DA SILVA', valorGasto: 2310.72, situacao: 'Executando' },
+            { codObra: 2025402539, descricao: '219159582 SEM GASTO', pendencia: '', trabalhoMedicao: 'B2B – ULTRA ACELERADO', dataObra: '2025-07-16', supervisor: 'VITOR SILVA DE OLIVEIRA', funcionario: 'ABNER BARROS DO NASCIMENTO', valorGasto: 30.48, situacao: 'Executando' },
+            { codObra: 2025291667, descricao: '218041455 COM GASTO', pendencia: '', trabalhoMedicao: '359 – MANUTENÇÃO PREVENTIVA', dataObra: '2025-02-25', supervisor: 'VITOR SILVA DE OLIVEIRA', funcionario: 'ALEXANDRE JUNIOR CHAVES SOARES', valorGasto: 1419.52, situacao: 'Pendente' },
+            { codObra: 2025360818, descricao: '218727553 DQX COM GASTO', pendencia: '', trabalhoMedicao: 'B2B – ULTRA ACELERADO', dataObra: '2025-05-30', supervisor: 'VITOR SILVA DE OLIVEIRA', funcionario: 'IGOR LIMA DE OLIVEIRA', valorGasto: 218, situacao: 'Pendente' },
+            { codObra: 2025360845, descricao: '218721898 XERE COM GASTO', pendencia: '', trabalhoMedicao: 'B2B – ULTRA ACELERADO', dataObra: '2025-05-30', supervisor: 'VITOR SILVA DE OLIVEIRA', funcionario: 'ANDERSON SOBREIRA', valorGasto: 385.03, situacao: 'Pendente' },
+            { codObra: 2025371382, descricao: '218806870 COM GASTO', pendencia: '', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-06-13', supervisor: 'VITOR SILVA DE OLIVEIRA', funcionario: 'FLAVIO GONCALVES DA SILVA', valorGasto: 0, situacao: 'Pendente' },
+            { codObra: 2025365793, descricao: '218760077 COM GASTO', pendencia: '', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-06-06', supervisor: 'VITOR SILVA DE OLIVEIRA', funcionario: 'ERIC NUNES DA SILVA', valorGasto: 440.89, situacao: 'Pendente' },
+            { codObra: 2024190535, descricao: '217032565 COM GASTO', pendencia: 'EVIDENCIAS INCOMPLETA', trabalhoMedicao: 'OBRA', dataObra: '2024-10-10', supervisor: 'LUIZ CLAUDIO PEREIRA LIMA', funcionario: 'MATHEUS DE ABREU DA SILVA', valorGasto: 477.68, situacao: 'Pendente' },
+            { codObra: 2025418704, descricao: '219266308 COM GASTO', pendencia: '', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-08-17', supervisor: 'WALLACE NUNES DE OLIVEIRA', funcionario: 'ARTHUR DE SA DA SILVA', valorGasto: 0, situacao: 'Pendente' },
+            { codObra: 2025413733, descricao: '219240165 COM GASTO', pendencia: '', trabalhoMedicao: 'FIBRA QUEBRADA POR DESGASTE', dataObra: '2025-08-11', supervisor: 'WALLACE NUNES DE OLIVEIRA', funcionario: 'MARCIO ANDRE DOMINGUES DE CASTRO', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025408570, descricao: '219206118 COM GASTO', pendencia: '', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-07-16', supervisor: 'WALLACE NUNES DE OLIVEIRA', funcionario: 'PHELIPE DA MOTA AVILA DOS SANTOS', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025405565, descricao: '219183751 COM GASTO', pendencia: '', trabalhoMedicao: 'DEGRADAÇÃO POR ATENUAÇÃO', dataObra: '2025-07-16', supervisor: 'WALLACE NUNES DE OLIVEIRA', funcionario: 'PHELIPE DA MOTA AVILA DOS SANTOS', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025393941, descricao: '219117163 COM GASTO', pendencia: '', trabalhoMedicao: 'OUTRA PSR', dataObra: '2025-07-16', supervisor: 'WALLACE NUNES DE OLIVEIRA', funcionario: 'PHELIPE DA MOTA AVILA DOS SANTOS', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025417342, descricao: '219253604 COM GASTO', pendencia: '', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-08-14', supervisor: 'WALLACE NUNES DE OLIVEIRA', funcionario: 'PHELIPE DA MOTA AVILA DOS SANTOS', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025408497, descricao: '219199225 COM GASTO', pendencia: '', trabalhoMedicao: 'DEGRADAÇÃO POR ATENUAÇÃO', dataObra: '2025-07-16', supervisor: 'WILLIAN DA SILVA GONCALVES', funcionario: 'GLAUBER DOS SANTOS MACHADO', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025401390, descricao: '219157679 COM GASTO', pendencia: '', trabalhoMedicao: 'CORDÃO/CONECTOR CDOE', dataObra: '2025-07-16', supervisor: 'WILLIAN DA SILVA GONCALVES', funcionario: 'FERNANDO DOS SANTOS MAIA', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025400366, descricao: '219152052 COM GASTO', pendencia: '', trabalhoMedicao: 'CORDÃO/CONECTOR CDOE', dataObra: '2025-07-16', supervisor: 'WILLIAN DA SILVA GONCALVES', funcionario: 'FERNANDO DOS SANTOS MAIA', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025418284, descricao: '219265780 COM GASTO', pendencia: '', trabalhoMedicao: 'ATAQUE DE ANIMAIS', dataObra: '2025-08-16', supervisor: 'WILLIAN DA SILVA GONCALVES', funcionario: 'JEFFERSON SILVA DE OLIVEIRA', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025425464, descricao: '219305677 COM GASTO', pendencia: '', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-08-26', supervisor: 'WILLIAN DA SILVA GONCALVES', funcionario: 'GLAUBER DOS SANTOS MACHADO', valorGasto: 0, situacao: 'Executando' },
+            { codObra: 2025429457, descricao: '219332145 COM GASTO', pendencia: '', trabalhoMedicao: 'VANDALISMO', dataObra: '2025-08-30', supervisor: 'WILLIAN DA SILVA GONCALVES', funcionario: 'FERNANDO DOS SANTOS MAIA', valorGasto: 913.57, situacao: 'Executando' },
+            { codObra: 2025415671, descricao: '219248183 COM GASTO', pendencia: '', trabalhoMedicao: 'ATENDIMENTO A SITE TIM', dataObra: '2025-08-13', supervisor: 'wilian gonsalves', funcionario: 'DANILO GABRIEL MAIA DOS SANTOS', valorGasto: 0.38, situacao: 'Executando' }
+        ];
+
+        let currentSort = { key: 'codObra', order: 'asc' };
+        let activeStatusFilter = 'Ativas';
+        
+        const searchInput = document.getElementById('searchInput');
+        const supervisorTableFilter = document.getElementById('supervisorTableFilter');
+        const dataTableBody = document.getElementById('dataTableBody');
+        const csvFileInput = document.getElementById('csvFileInput');
+
+        // --- INICIALIZAÇÃO ---
+        function initialize() {
+            populateSupervisorFilter();
+            updateDashboard();
+            setupEventListeners();
+        }
+
+        function setupEventListeners() {
+            searchInput.addEventListener('input', updateDashboard);
+            supervisorTableFilter.addEventListener('change', updateDashboard);
+            csvFileInput.addEventListener('change', handleFileUpload);
+            
+            document.querySelectorAll('th[data-sort]').forEach(th => th.addEventListener('click', () => {
+                const sortKey = th.dataset.sort;
+                currentSort.key = (currentSort.key === sortKey && currentSort.order === 'asc') ? 'desc' : 'asc';
+                currentSort.key = sortKey;
+                updateDashboard();
+            }));
+
+            dataTableBody.addEventListener('click', (event) => {
+                const button = event.target.closest('.action-btn');
+                if (button) {
+                    const codObra = parseInt(button.dataset.id, 10);
+                    const newStatus = button.dataset.status;
+                    updateWorkOrderStatus(codObra, newStatus);
+                }
+            });
+
+            document.querySelectorAll('.stat-card').forEach(card => card.addEventListener('click', () => {
+                const status = card.dataset.status;
+                if (status === 'Valor') return;
+                
+                document.querySelectorAll('.stat-card').forEach(c => c.classList.remove('active-filter'));
+                card.classList.add('active-filter');
+                activeStatusFilter = status;
+                updateDashboard();
+            }));
+            
+            document.querySelector('.card-ativas').classList.add('active-filter');
+        }
+        
+        // --- LÓGICA DE DADOS ---
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const text = e.target.result;
+                    const parsedData = parseCSV(text);
+                    rawData = parsedData;
+                    showNotification(`Dados atualizados com sucesso! ${parsedData.length} obras carregadas.`);
+                    initialize();
+                } catch (error) {
+                    showNotification(`Erro: ${error.message}`, 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+        
+        function parseCSV(text) {
+             const lines = text.split(/\r\n|\n/).filter(line => line);
+            if (lines.length < 2) throw new Error("CSV inválido.");
+
+            let headerIndex = lines.findIndex(line => line.toLowerCase().includes('cod_obra_num'));
+            if (headerIndex === -1) throw new Error("Cabeçalho 'COD_OBRA_NUM' não encontrado.");
+            
+            const headers = lines[headerIndex].split(',').map(h => h.trim().toLowerCase().replace(/\s/g, ''));
+            const dataStartIndex = headerIndex + 1;
+
+            const required = { codObra: 'cod_obra_num', descricao: 'descricao', pendencia: 'pendencia', trabalhoMedicao: 'trabalho_medicao', dataObra: 'dataobra', supervisor: 'supervisor', funcionario: 'funcionario', valorGasto: 'val_mat_gasto' };
+            const headerMap = Object.keys(required).reduce((acc, key) => {
+                const index = headers.indexOf(required[key]);
+                if (index === -1) throw new Error(`Coluna obrigatória não encontrada: ${key}`);
+                acc[key] = index;
+                return acc;
+            }, {});
+
+            return lines.slice(dataStartIndex).map(line => {
+                const values = line.split(',');
+                const situacao = values[headerMap.pendencia] ? 'Pendente' : 'Executando';
+                return {
+                    codObra: parseInt(values[headerMap.codObra], 10),
+                    descricao: values[headerMap.descricao] || '',
+                    pendencia: values[headerMap.pendencia] || '',
+                    trabalhoMedicao: values[headerMap.trabalhoMedicao] || '',
+                    dataObra: values[headerMap.dataObra] || '',
+                    supervisor: values[headerMap.supervisor] || 'N/A',
+                    funcionario: values[headerMap.funcionario] || 'N/A',
+                    valorGasto: parseFloat(values[headerMap.valorGasto]) || 0,
+                    situacao: situacao,
+                };
+            }).filter(item => !isNaN(item.codObra));
+        }
+
+        function updateWorkOrderStatus(codObra, newStatus) {
+            const workOrder = rawData.find(item => item.codObra === codObra);
+            if (workOrder && workOrder.situacao !== newStatus) {
+                workOrder.situacao = newStatus;
+                updateDashboard();
+            }
+        }
+        
+        function getFilteredData() {
+            const searchTerm = searchInput.value.toLowerCase();
+            const selectedSupervisor = supervisorTableFilter.value;
+            
+            return rawData.filter(item => {
+                const statusMatch = activeStatusFilter === '' || 
+                                    (activeStatusFilter === 'Ativas' && item.situacao !== 'Concluída') ||
+                                    (activeStatusFilter === 'Concluída' && item.situacao === 'Concluída') ||
+                                    item.situacao === activeStatusFilter;
+                
+                const supervisorMatch = selectedSupervisor === '' || item.supervisor === selectedSupervisor;
+                const searchMatch = searchTerm === '' || Object.values(item).some(val => String(val).toLowerCase().includes(searchTerm));
+
+                return statusMatch && searchMatch && supervisorMatch;
+            });
+        }
+
+        function sortData(data) {
+             return data.sort((a, b) => {
+                let valA = a[currentSort.key]; let valB = b[currentSort.key];
+                if (typeof valA === 'string') { valA = valA.toLowerCase(); valB = valB.toLowerCase(); }
+                const order = currentSort.order === 'asc' ? 1 : -1;
+                if (valA < valB) return -1 * order;
+                if (valA > valB) return 1 * order;
+                return 0;
+            });
+        }
+        
+        // --- LÓGICA DE RENDERIZAÇÃO ---
+        function updateDashboard() {
+            updateKPIs(rawData);
+            const filteredData = getFilteredData();
+            renderTable(filteredData);
+        }
+        
+        function populateSupervisorFilter() {
+            const currentVal = supervisorTableFilter.value;
+            supervisorTableFilter.innerHTML = '<option value="">Todos Supervisores</option>';
+            const supervisors = [...new Set(rawData.map(item => item.supervisor))];
+            supervisors.sort().forEach(s => { supervisorTableFilter.innerHTML += `<option value="${s}">${s}</option>`; });
+            supervisorTableFilter.value = currentVal;
+        }
+
+        function updateKPIs(data) {
+            const obrasConcluidas = data.filter(item => item.situacao === 'Concluída').length;
+            const obrasPendentes = data.filter(item => item.situacao === 'Pendente').length;
+            const obrasExecutando = data.filter(item => item.situacao === 'Executando').length;
+            const obrasAtivas = obrasPendentes + obrasExecutando;
+            const valorAtivas = data.filter(item => item.situacao !== 'Concluída').reduce((sum, item) => sum + item.valorGasto, 0);
+
+            document.getElementById('kpi-obras-ativas').textContent = obrasAtivas;
+            document.getElementById('kpi-obras-pendentes').textContent = obrasPendentes;
+            document.getElementById('kpi-obras-executando').textContent = obrasExecutando;
+            document.getElementById('kpi-obras-concluidas').textContent = obrasConcluidas;
+            document.getElementById('kpi-valor-gasto').textContent = `R$ ${valorAtivas.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        }
+        
+        function renderTable(data) {
+            const sortedData = sortData(data);
+            dataTableBody.innerHTML = '';
+            if (sortedData.length === 0) {
+                dataTableBody.innerHTML = `<tr><td colspan="10" style="text-align:center;">Nenhum resultado encontrado.</td></tr>`;
+                return;
+            }
+            sortedData.forEach(item => {
+                const statusClass = item.situacao;
+                const row = `
+                    <tr>
+                        <td class="action-buttons">
+                            <button class="action-btn btn-pendente" data-id="${item.codObra}" data-status="Pendente" title="Marcar como Pendente"><i class="fas fa-exclamation-triangle"></i></button>
+                            <button class="action-btn btn-executando" data-id="${item.codObra}" data-status="Executando" title="Marcar como Executando"><i class="fas fa-cogs"></i></button>
+                            <button class="action-btn btn-concluida" data-id="${item.codObra}" data-status="Concluída" title="Marcar como Concluída"><i class="fas fa-check-circle"></i></button>
+                        </td>
+                        <td><span class="status status-${statusClass}">${item.situacao}</span></td>
+                        <td>${item.codObra}</td>
+                        <td>${item.descricao}</td>
+                        <td>${item.pendencia || '-'}</td>
+                        <td>${item.trabalhoMedicao || '-'}</td>
+                        <td>${item.dataObra || '-'}</td>
+                        <td>${item.supervisor || '-'}</td>
+                        <td>${item.funcionario || '-'}</td>
+                        <td>R$ ${item.valorGasto.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    </tr>
+                `;
+                dataTableBody.innerHTML += row;
+            });
+        }
+        
+        function showNotification(message, type = 'success') {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.style.borderLeftColor = type === 'success' ? 'var(--success)' : 'var(--danger)';
+            notification.classList.add('show');
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        initialize();
+    });
+    </script>
+</body>
+</html>
